@@ -1,0 +1,28 @@
+name: OSC adv Firefox WebGL without prefs
+on:
+  workflow_dispatch:
+    inputs:
+      target_ref: { description: commit, required: true, type: string }
+permissions:
+  contents: read
+jobs:
+  probe:
+    name: ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: { ref: "${{ inputs.target_ref }}", path: ts, persist-credentials: false }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: { path: fork, persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with: { node-version: 22 }
+      - run: npm ci
+        working-directory: ts
+      - run: npx playwright-core install --with-deps firefox
+        working-directory: ts
+      - run: node fork/.github/osc/ffgl.mjs ts ${{ matrix.os }}
