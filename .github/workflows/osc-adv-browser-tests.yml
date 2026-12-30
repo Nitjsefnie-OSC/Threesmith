@@ -1,0 +1,33 @@
+name: OSC adv browser tests and docs output
+on:
+  workflow_dispatch:
+    inputs:
+      target_ref: { description: commit, required: true, type: string }
+permissions:
+  contents: read
+jobs:
+  tests:
+    name: ${{ matrix.browser }} on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        browser: [firefox, webkit]
+    defaults:
+      run: { shell: bash }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: { ref: "${{ inputs.target_ref }}", persist-credentials: false }
+      - run: git rev-parse HEAD
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with: { node-version: 22 }
+      - run: npm ci && npm run build
+      - run: npx playwright-core install --with-deps ${{ matrix.browser }}
+      - if: always()
+        run: npx vitest run test/check.test.ts -t "check in ${{ matrix.browser }}" --reporter verbose
+      - if: always()
+        run: node dist/cli.js check examples/demo --root . --browser ${{ matrix.browser }} || true
+      - if: always()
+        run: node dist/cli.js check examples/agent-mistakes --root . --wait 1500 --browser ${{ matrix.browser }} || true
