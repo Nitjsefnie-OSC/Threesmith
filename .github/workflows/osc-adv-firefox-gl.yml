@@ -1,0 +1,30 @@
+name: OSC adv Firefox WebGL on Linux
+on:
+  workflow_dispatch:
+    inputs:
+      target_ref: { description: commit, required: true, type: string }
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: { ref: "${{ inputs.target_ref }}", path: ts, persist-credentials: false }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: { path: fork, persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with: { node-version: 22 }
+      - run: npm ci
+        working-directory: ts
+      - run: npx playwright-core install --with-deps firefox
+        working-directory: ts
+      - run: dpkg -l | grep -E 'mesa|libegl|libgl|libgbm|xvfb' | awk '{print $2, $3}'; ls -l /dev/dri || true
+      - run: node fork/.github/osc/ffgl.mjs ts stock
+      - run: xvfb-run -a node fork/.github/osc/ffgl.mjs ts stock+xvfb
+      - run: sudo apt-get install -y --no-install-recommends libegl1 && node fork/.github/osc/ffgl.mjs ts libegl1
+      - run: sudo apt-get install -y --no-install-recommends libgl1-mesa-dri libegl-mesa0 libglx-mesa0 && node fork/.github/osc/ffgl.mjs ts mesa
+      - run: xvfb-run -a node fork/.github/osc/ffgl.mjs ts mesa+xvfb
+      - run: sudo apt-get install -y libgl1 libgles2 libgbm1 libpci3 && node fork/.github/osc/ffgl.mjs ts all
+      - run: sudo chmod a+rw /dev/dri/* || true; node fork/.github/osc/ffgl.mjs ts all+dri
